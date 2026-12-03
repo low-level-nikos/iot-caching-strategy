@@ -11,6 +11,37 @@ Research, benchmarking, and reference caching strategies tailored for IoT data p
 - **Benchmark:** Measure throughput, latency, memory overhead, eviction behavior, and hit rates under realistic IoT workloads.
 - **Provide Reusable Strategies:** Package promising strategies so other Rust services and pipelines can experiment with them.
 
+## Highlight: HybridCache (Experimental)
+
+**HybridCache** routes keys based on whether a device is **known at startup** or **discovered/registered at runtime**, combining a pre-indexed fixed-slot cache with a sharded LRU fallback.
+
+### Core Idea
+
+- **Startup-Registered Keys (`FixedCache` + `fixed_map`):** Keys passed at construction are mapped once to an index (`HashMap<K, usize>`). Reads and writes index directly into a `Vec` of cache-line-aligned (`#[repr(align(64))]`) per-slot `Mutex<Option<Arc<V>>>` entries without LRU list pointer updates or eviction.
+- **Runtime / Dynamic Keys (`LRUSharded`):** Keys not in `fixed_map` go to a sharded `LRU` (`Mutex<LRU<K, V>>` per shard), providing bounded capacity and LRU eviction when devices appear dynamically during runtime.
+- **Unsized-Friendly `Arc<V>` Storage:** Values are converted via `Arc::from(data)` (for example, turning `Vec<T>` into `Arc<[T]>`), keeping data adjacent to the `Arc` metadata and avoiding an extra heap indirection.
+
+### Example
+
+```rust
+use std::sync::Arc;
+use iot_caching_strategy::hybrid::HybridCache; // adjust module path to match your crate layout
+
+fn main() {
+    let startup_devices = ["sensor-01", "sensor-02"];
+    let cache = HybridCache::<&str, str>::new(4, 128, &startup_devices);
+
+    // Known at startup -> routed to FixedCache slot
+    cache.insert(&"sensor-01", "21.4C");
+
+    // Appears at runtime -> routed to LRUSharded
+    cache.insert(&"dynamic-sensor-99", "19.8C");
+
+    assert_eq!(cache.get(&"sensor-01"), Some(Arc::from("21.4C")));
+    assert_eq!(cache.get(&"dynamic-sensor-99"), Some(Arc::from("19.8C")));
+}
+```
+
 ## Repository Layout (Planned / In Progress)
 
 - `src/` — Caching strategy implementations and pipeline abstractions.
