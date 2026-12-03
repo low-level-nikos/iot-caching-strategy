@@ -1,0 +1,60 @@
+[package]
+name = "iot-caching-strategy"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = ["hybrid"]
+lru = []
+lru_sharded = ["lru"]
+lru_arena = []
+lru_arena_flat = []
+plain_sharded = []
+plain_sharded_aligned = []
+fixed_lock_free = []
+fixed = []
+hybrid = ["fixed", "lru_sharded"]
+
+all_lru = ["lru", "lru_sharded", "lru_arena", "lru_arena_flat"]
+all_plain = ["plain_sharded", "plain_sharded_aligned"]
+all_fixed = ["fixed_lock_free", "fixed"]
+full = ["all_lru", "all_plain", "all_fixed", "hybrid"]
+
+[dependencies]
+thiserror = "2.0.21"
+
+[dev-dependencies]
+criterion = { version = "0.8", features = ["html_reports"] }
+rand = "0.10"
+rand_distr = "0.6"
+lru = "0.19"
+flamegraph = "0.6.15"
+
+[[bench]]
+name = "lru_bench"
+harness = false
+required-features = ["lru"]
+
+[[bench]]
+name = "bench_external_lru"
+harness = false
+
+[[bench]]
+name = "compare_lru"
+harness = false
+required-features = ["lru", "lru_sharded", "plain_sharded_aligned"]
+
+[[bench]]
+name = "plain_shards"
+harness = false
+required-features = ["plain_sharded", "plain_sharded_aligned"]
+
+[[bench]]
+name = "fixed_cache_throughput"
+harness = false
+required-features = ["fixed", "fixed_lock_free"]
+
+[[bench]]
+name = "fixed_cache_vs_sharded_lru"
+harness = false
+required-features = ["fixed", "lru_sharded"]
